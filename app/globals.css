@@ -669,11 +669,23 @@ body {
   margin: 0;
 }
 
+/* Right-hand column on desktop, and the remaining height under the
+   header + name on the phone card. The paste-a-link row is a sibling
+   above the scrolling list so it stays on screen. */
+.svs-list-column {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.svs-own-section {
+  flex-shrink: 0;
+}
+
 .svs-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 26px;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -683,6 +695,12 @@ body {
 
 .svs-section {
   margin-bottom: 14px;
+}
+.svs-section.svs-name-section {
+  margin-bottom: 40px;
+}
+.svs-section.svs-own-section {
+  margin-bottom: 20px;
 }
 .svs-section-last {
   margin-bottom: 0;
@@ -784,6 +802,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.svs-jogo-card:last-child {
+  margin-bottom: 32px;
 }
 
 .svs-jogo-card {
@@ -1174,19 +1195,21 @@ body {
    card and becomes a full-bleed two-column layout sitting directly on
    .svs-page's dark background (same var(--ink) + blurred orbs texture as
    mobile) — left column is the header + name field (.svs-header/
-   .svs-name-section), right column is the jogo list + bring-your-own row
-   (.svs-scroll). Everything below 1024px (including the 520-1024px
-   centered-card range and the <=520px full-bleed range) is untouched by
-   this block. */
+   .svs-name-section), right column is the bring-your-own row pinned at
+   the top with the jogo list scrolling under it (.svs-list-column).
+   Everything below 1024px (including the 520-1024px centered-card range
+   and the <=520px full-bleed range) is untouched by this block. */
 @media (min-width: 1024px) {
   .svs-page {
+    height: 100dvh;
+    padding-bottom: 0;
     overflow: hidden;
   }
   .svs-card {
     position: static;
     width: 100%;
-    height: auto;
-    min-height: 100vh;
+    height: 100%;
+    min-height: 0;
     max-height: none;
     border-radius: 0;
     background: transparent;
@@ -1195,16 +1218,25 @@ body {
   }
 
   .svs-content {
-    height: auto;
-    min-height: 100vh;
+    height: 100%;
+    min-height: 0;
     max-width: var(--capture-shell-max-width);
     margin: 0 auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "head list" "name list";
-    align-content: center;
+    align-content: stretch;
     gap: var(--gap-3xl);
-    padding: var(--gap-3xl) var(--gap-xl);
+    /* No bottom padding: the video list scrolls to the window edge
+       instead of stopping above a black margin. */
+    padding: var(--gap-3xl) var(--gap-xl) 0;
+  }
+  .svs-content.svs-gate {
+    height: auto;
+    min-height: 100vh;
+    display: flex;
+    grid-template-rows: none;
   }
   .svs-header {
     grid-area: head;
@@ -1214,10 +1246,15 @@ body {
     grid-area: name;
     align-self: start;
   }
-  .svs-scroll {
+  .svs-list-column {
     grid-area: list;
-    flex: none;
-    overflow-y: visible;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .svs-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     padding-bottom: 0;
   }
 }

@@ -125,11 +125,10 @@ export function SelectVideoScreen({
             </p>
           </div>
 
-          {/* A direct sibling of .svs-header/.svs-scroll (not nested inside
-              .svs-scroll like the other two sections below) so the desktop
-              (>=1024px) layout can grid-place it into its own left-column
-              area independently of the jogo list — see .svs-content's
-              grid-template-areas in globals.css. */}
+          {/* A direct sibling of .svs-header/.svs-list-column (not nested
+              inside the scrolling list) so the desktop (>=1024px) layout
+              can grid-place it into its own left-column area — see
+              .svs-content's grid-template-areas in globals.css. */}
           <section className="svs-section svs-name-section">
             <div className="svs-section-label">Who&rsquo;s annotating</div>
             <div className="svs-name-field">
@@ -144,37 +143,10 @@ export function SelectVideoScreen({
             </div>
           </section>
 
-          <div className="svs-scroll">
-            <section className="svs-section">
-              <div className="svs-list-head">
-                <div className="svs-section-label">{isStudent ? "Pick a roda" : "Pick a jogo"}</div>
-                {!loading && !error && videos.length > 0 && (
-                  <span className="svs-list-count">
-                    {videos.length} {videos.length === 1 ? "video" : "videos"}
-                  </span>
-                )}
-              </div>
-              {loading ? (
-                <p className="svs-status-message">Loading videos&hellip;</p>
-              ) : error ? (
-                <p className="svs-status-message svs-status-error">{error}</p>
-              ) : videos.length === 0 ? (
-                <p className="svs-status-message">No videos yet &mdash; bring your own below.</p>
-              ) : (
-                <div className="svs-jogo-list">
-                  {videos.map((video) => (
-                    <VideoRow
-                      key={video.videoId}
-                      video={video}
-                      onSelect={() => onStartAnnotating(video.videoId)}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="svs-section svs-section-last">
-              <div className="svs-section-label">Or bring your own</div>
+          {/* Paste-a-link stays outside the scrolling list, at the top of
+              this column, so a long jogo list can't push it off screen. */}
+          <div className="svs-list-column">
+            <section className="svs-section svs-own-section">
               {/* A <label> so a tap anywhere on the row (icon, helper text)
                   focuses the link field. The Add button is interactive in
                   its own right, so tapping it still just clicks it. */}
@@ -203,6 +175,36 @@ export function SelectVideoScreen({
               </label>
               {addError && <p className="svs-status-message svs-status-error">{addError}</p>}
             </section>
+
+            <div className="svs-scroll">
+              <section className="svs-section svs-section-last">
+                <div className="svs-list-head">
+                  <div className="svs-section-label">Or pick a roda</div>
+                  {!loading && !error && videos.length > 0 && (
+                    <span className="svs-list-count">
+                      {videos.length} {videos.length === 1 ? "video" : "videos"}
+                    </span>
+                  )}
+                </div>
+                {loading ? (
+                  <p className="svs-status-message">Loading videos&hellip;</p>
+                ) : error ? (
+                  <p className="svs-status-message svs-status-error">{error}</p>
+                ) : videos.length === 0 ? (
+                  <p className="svs-status-message">No videos yet &mdash; bring your own above.</p>
+                ) : (
+                  <div className="svs-jogo-list">
+                    {videos.map((video) => (
+                      <VideoRow
+                        key={video.videoId}
+                        video={video}
+                        onSelect={() => onStartAnnotating(video.videoId)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
           </div>
         </div>
       </div>
