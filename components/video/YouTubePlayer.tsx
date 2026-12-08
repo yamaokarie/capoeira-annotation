@@ -96,6 +96,10 @@ interface YouTubePlayerProps {
 // YT.PlayerState values (the iframe API doesn't expose named constants to
 // us until the external script has loaded, so these are hardcoded).
 const YT_PLAYING = 1;
+// Playback starting is the closest signal the iframe API gives that a
+// frame is on screen. Hold a beat after that so the picture is actually
+// visible, then fade the cue in.
+const FREEZE_HINT_AFTER_FRAME_MS = 400;
 
 // Starts muted so the browser reliably allows the programmatic
 // playVideo() autoplay call; the speaker button below lets it unmute.
@@ -219,14 +223,6 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
                   backgroundColor: "transparent",
                 });
               }
-
-              // YouTube can still flash its own title/branding chrome for a
-              // moment right after load even with controls:0. Delay our
-              // "tap to freeze" hint so it doesn't appear layered under/over
-              // that chrome — by the time it fades in, YouTube's has faded out.
-              hintTimer = setTimeout(() => {
-                if (!cancelled) setFreezeHintVisible(true);
-              }, 4000);
             },
             onStateChange: (event: { data: number }) => {
               if (restoringRef.current) {
@@ -237,6 +233,13 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
                 }
                 applyState();
                 return;
+              }
+              // First time the video is actually playing, a frame is up.
+              // The hint waits a moment after that, then fades in.
+              if (event.data === YT_PLAYING && hintTimer == null) {
+                hintTimer = setTimeout(() => {
+                  if (!cancelled) setFreezeHintVisible(true);
+                }, FREEZE_HINT_AFTER_FRAME_MS);
               }
               onPlayStateChangeRef.current?.(event.data === YT_PLAYING);
             },
@@ -422,13 +425,14 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
               />
             )}
 
-            {/* Visible "tap to freeze" hint, on the frame itself. Delayed via
-                freezeHintVisible (set ~2s after onReady) so it doesn't appear
-                while YouTube's own first-load chrome is still fading out.
-                pointer-events:none so it's purely a label — the button above
-                still owns every tap in this region. */}
-            {!isCard && showFreezePrompt && (
+            {/* Visible "tap to freeze" hint, on the frame itself. Mounts
+                only after playback has started and a short pause, so the
+                first frame is on screen before the fade (see .freeze-hint).
+                pointer-events: none so it's purely a label — the button
+                above still owns every tap in this region. */}
+            {!isCard && showFreezePrompt && freezeHintVisible && (
               <div
+                className="freeze-hint"
                 style={{
                   position: "absolute",
                   bottom: "16px",
@@ -449,8 +453,6 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
                   fontWeight: 500,
                   whiteSpace: "nowrap",
                   pointerEvents: "none",
-                  opacity: freezeHintVisible ? 1 : 0,
-                  transition: "opacity 0.5s ease",
                 }}
               >
                 <span

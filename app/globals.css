@@ -133,6 +133,20 @@ body {
   }
 }
 
+/* Playing-screen cue. The element mounts only after the first video
+   frame; this fade then brings the label in. */
+@keyframes freeze-hint-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.freeze-hint {
+  animation: freeze-hint-in 400ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
 @keyframes mic-pulse {
   0% {
     transform: scale(1);
@@ -198,6 +212,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .ping-ring-pulse,
+  .freeze-hint,
   .mic-pulse,
   .svs-name-caret,
   .svs-orb,
