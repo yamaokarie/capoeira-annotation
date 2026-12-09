@@ -67,6 +67,11 @@ interface YouTubePlayerProps {
   youtubeId: string;
   playing: boolean;
   frozenAt?: number | null;
+  // Seconds to seek to once the player is ready, when not restoring a
+  // frozen draft. Used after "Back to Jogo" on mobile, where the player
+  // unmounts during Surprising/Tags/Ending/Done and would otherwise
+  // remount at 0:00.
+  initialTime?: number | null;
   onFreeze?: () => void;
   // Fires on YouTube's own play/pause state, including plays started via
   // the iframe's native (cross-origin, otherwise invisible-to-us) center
@@ -109,6 +114,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
       youtubeId,
       playing,
       frozenAt,
+      initialTime,
       onFreeze,
       onPlayStateChange,
       variant = "default",
@@ -126,6 +132,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
     const restoringRef = useRef(false);
     const playingRef = useRef(playing);
     const frozenAtRef = useRef(frozenAt);
+    const initialTimeRef = useRef(initialTime);
     const onPlayStateChangeRef = useRef(onPlayStateChange);
     const [muted, setMuted] = useState(true);
     const mutedRef = useRef(muted);
@@ -179,6 +186,14 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
 
       loadYouTubeApi().then(() => {
         if (cancelled || !containerRef.current) return;
+        // Integer start second helps the first paint land near resumeAt when
+        // the player remounts (mobile Back to Jogo); onReady seek refines it.
+        const startAt =
+          frozenAtRef.current != null
+            ? frozenAtRef.current
+            : initialTimeRef.current != null && initialTimeRef.current > 0
+              ? initialTimeRef.current
+              : null;
         playerRef.current = new window.YT.Player(containerRef.current, {
           videoId: youtubeId,
           playerVars: {
@@ -190,6 +205,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
             disablekb: 1,
             fs: 0,
             iv_load_policy: 3,
+            ...(startAt != null ? { start: Math.floor(startAt) } : {}),
           },
           events: {
             onReady: (event: { target: YTPlayerInstance }) => {
@@ -203,6 +219,14 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
                 restoringRef.current = true;
                 event.target.seekTo(frozenAtRef.current, true);
                 event.target.playVideo();
+              } else if (
+                initialTimeRef.current != null &&
+                initialTimeRef.current > 0
+              ) {
+                // Remount after a finished moment: jump back to where the
+                // annotator left off, then honor playing/paused.
+                event.target.seekTo(initialTimeRef.current, true);
+                applyState();
               } else {
                 applyState();
               }
@@ -276,6 +300,12 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
       frozenAtRef.current = frozenAt;
       applyState();
     }, [frozenAt]);
+
+    useEffect(() => {
+      // Read on mount/ready only — don't seek again if the prop changes
+      // while this player instance is already alive.
+      initialTimeRef.current = initialTime;
+    }, [initialTime]);
 
     useEffect(() => {
       onPlayStateChangeRef.current = onPlayStateChange;
