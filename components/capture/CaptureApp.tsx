@@ -48,6 +48,15 @@ export function CaptureApp({ audience }: { audience: Audience }) {
   // the iframe's own native center button while frozen (invisible to our
   // `playing` prop otherwise) — drives the context scrubber during capture.
   const [videoPlaying, setVideoPlaying] = useState(false);
+  // On mobile the player unmounts after Why (Surprising/Tags/Ending/Done
+  // are text-only). After "Back to Jogo", remount at this timestamp so the
+  // timeline doesn't jump back to 0:00. Desktop keeps the player mounted,
+  // so the playhead is already in place and this is unused there.
+  // Tied to videoId so a stale time can't seek a different jogo.
+  const [resumeAt, setResumeAt] = useState<{
+    videoId: string;
+    time: number;
+  } | null>(null);
 
   // "why", "surprising", "tags", and "ending" are all the dark, orb-backed
   // capture screens; "surprising"/"tags"/"ending" are text-only (no video/
@@ -412,6 +421,11 @@ export function CaptureApp({ audience }: { audience: Audience }) {
         youtubeId={selectedVideoData.youtubeId}
         playing={videoPlayer.playing}
         frozenAt={captureState.frozenAt}
+        initialTime={
+          resumeAt?.videoId === captureState.selectedVideo
+            ? resumeAt.time
+            : null
+        }
         onFreeze={captureState.phase === "playing" ? handleFreeze : undefined}
         onPlayStateChange={setVideoPlaying}
         variant={captureState.phase === "playing" ? "default" : "card"}
@@ -510,9 +524,25 @@ export function CaptureApp({ audience }: { audience: Audience }) {
           phase={captureState.phase}
           momentLabel={formatMomentLabel(captureState.frozenAt, captureState.endAt)}
           onBackToJogo={() => {
+            // Prefer the live playhead (last scrub / freeze on Why — still
+            // held in currentTime on mobile after the player unmounted);
+            // fall back to the saved span end or freeze point.
+            const at =
+              currentTime > 0
+                ? currentTime
+                : (captureState.endAt ?? captureState.frozenAt);
+            const videoId = captureState.selectedVideo;
             captureState.resetForNextMoment();
             videoPlayer.setPlaying(true);
             setAudioBlob(null);
+            if (at != null && at > 0 && videoId) {
+              setResumeAt({ videoId, time: at });
+              setCurrentTime(at);
+              // Desktop: player stayed mounted through Done, so seek it
+              // directly. Mobile: player remounts and reads resumeAt via
+              // YouTubePlayer's initialTime on ready.
+              playerRef.current?.seekTo(at);
+            }
           }}
           onAnnotateNewVideo={() => {
             captureState.backToSelect();
